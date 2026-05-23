@@ -122,6 +122,7 @@ export default function Home() {
   const [stats, setStats] = useState<OperationStat[]>([]);
   const [customQuestions, setCustomQuestions] = useState<any[]>([]);
   const [loadingParentData, setLoadingParentData] = useState(false);
+  const [parentTab, setParentTab] = useState<"desempenho" | "robux" | "perguntas" | "historico">("desempenho");
   
   // Alteração de taxa
   const [newRate, setNewRate] = useState<string>("");
@@ -715,8 +716,8 @@ export default function Home() {
                 {studentView === "dashboard" && (
                   <div className="flex flex-col gap-8 w-full animate-in fade-in slide-in-from-bottom-4 duration-300">
                     
-                    {/* Perfil & Score */}
-                    <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-xl shadow-slate-100/60 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+                    {/* Perfil & Score - VERSÃO DESKTOP (hidden md:flex) */}
+                    <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-xl shadow-slate-100/60 hidden md:flex flex-row items-center justify-between gap-6 relative overflow-hidden">
                       <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-pink-100 to-transparent rounded-bl-full pointer-events-none" />
                       
                       <div className="flex items-center gap-4">
@@ -733,9 +734,9 @@ export default function Home() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4 flex-wrap md:flex-nowrap">
+                      <div className="flex items-center gap-4 flex-nowrap">
                         {/* Pontos */}
-                        <div className="bg-gradient-to-tr from-amber-50 to-orange-50 border border-amber-200/60 px-5 py-3.5 rounded-2xl flex items-center gap-3.5 shadow-sm min-w-[130px] md:min-w-[160px]">
+                        <div className="bg-gradient-to-tr from-amber-50 to-orange-50 border border-amber-200/60 px-5 py-3.5 rounded-2xl flex items-center gap-3.5 shadow-sm min-w-[160px]">
                           <div className="bg-amber-400 text-amber-950 p-2 rounded-xl shadow-md">
                             <Star className="w-5 h-5 fill-amber-950" />
                           </div>
@@ -746,7 +747,7 @@ export default function Home() {
                         </div>
 
                         {/* Robux */}
-                        <div className="bg-gradient-to-tr from-indigo-50 to-purple-50 border border-indigo-200/60 px-5 py-3.5 rounded-2xl flex items-center gap-3.5 shadow-sm min-w-[130px] md:min-w-[160px]">
+                        <div className="bg-gradient-to-tr from-indigo-50 to-purple-50 border border-indigo-200/60 px-5 py-3.5 rounded-2xl flex items-center gap-3.5 shadow-sm min-w-[160px]">
                           <div className="bg-indigo-500 text-white p-2 rounded-xl shadow-md">
                             <Coins className="w-5 h-5" />
                           </div>
@@ -770,28 +771,69 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* SELETOR DE MATÉRIA */}
-                    <div className="flex flex-col gap-4">
-                      <h3 className="font-extrabold text-slate-700 tracking-wider text-xs uppercase">
+                    {/* Perfil & Score - VERSÃO MOBILE SLIM (flex md:hidden) */}
+                    <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-md flex md:hidden items-center justify-between gap-3 relative overflow-hidden animate-in fade-in duration-200">
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-400 to-rose-400 flex items-center justify-center font-bold text-white text-xl border border-white shadow-sm">
+                          👧
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-black text-slate-800 leading-tight">
+                            Oi, Gio! ✨
+                          </h2>
+                          <p className="text-[8px] text-slate-400 font-bold uppercase tracking-wide">3º Ano</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {/* Pontos Badge */}
+                        <div className="bg-gradient-to-tr from-amber-50 to-orange-50 border border-amber-200/50 px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-sm">
+                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                          <span className="text-xs font-black text-amber-600">{user?.points || 0}</span>
+                        </div>
+
+                        {/* Robux Badge */}
+                        <div className="bg-gradient-to-tr from-indigo-50 to-purple-50 border border-indigo-200/50 px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-sm">
+                          <Coins className="w-3.5 h-3.5 text-indigo-500" />
+                          <span className="text-xs font-black text-indigo-600">{user?.robux_amount || 0}</span>
+                        </div>
+
+                        {/* Loja Button */}
+                        <button
+                          onClick={() => {
+                            playClickSound();
+                            setStudentView("store");
+                            setStoreMessage(null);
+                          }}
+                          className="bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 active:scale-95 text-white font-black text-[10px] px-3.5 py-2 rounded-xl transition-all shadow-md shadow-rose-100 flex items-center gap-1"
+                        >
+                          Loja 💸
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* SELETOR DE MATÉRIA COMPACTO E ROLÁVEL NO MOBILE */}
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="font-extrabold text-slate-500 tracking-wider text-[10px] uppercase">
                         📚 Escolha a Matéria:
                       </h3>
                       
-                      <div className="flex gap-4">
+                      <div className="flex gap-3 overflow-x-auto pb-1 flex-nowrap md:overflow-visible md:flex-wrap scrollbar-none w-full">
                         <button
                           onClick={() => { playClickSound(); setActiveSubject("matematica"); }}
-                          className={`flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm transition-all border shadow-sm ${
+                          className={`flex items-center gap-2 px-5 py-3 rounded-xl font-black text-xs shrink-0 transition-all border shadow-sm ${
                             activeSubject === "matematica"
                               ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-600 scale-102"
                               : "bg-white text-slate-500 border-slate-100 hover:bg-slate-50"
                           }`}
                         >
-                          <BookOpen className="w-4 h-4" />
+                          <BookOpen className="w-3.5 h-3.5" />
                           Matemática 📐
                         </button>
 
                         <button
                           disabled
-                          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
+                          className="flex items-center gap-2 px-5 py-3 rounded-xl font-black text-xs shrink-0 bg-slate-150 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
                         >
                           Português ✍️
                           <span className="bg-slate-200 text-slate-500 text-[8px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wide">
@@ -801,7 +843,7 @@ export default function Home() {
 
                         <button
                           disabled
-                          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
+                          className="flex items-center gap-2 px-5 py-3 rounded-xl font-black text-xs shrink-0 bg-slate-150 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
                         >
                           Ciências 🧪
                           <span className="bg-slate-200 text-slate-500 text-[8px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wide">
@@ -915,8 +957,8 @@ export default function Home() {
                         </div>
                       </div>
 
-                      {/* Lado Direito: Caixa de Informações / Painel de Detalhe da Fase */}
-                      <div className="w-full md:w-2/5 bg-slate-50 border border-slate-100 rounded-3xl p-6 flex flex-col gap-6 md:sticky md:top-24">
+                      {/* Lado Direito: Caixa de Informações / Painel de Detalhe da Fase - VERSÃO DESKTOP (hidden md:flex) */}
+                      <div className="hidden md:flex flex-col gap-6 md:sticky md:top-24 w-full md:w-2/5 bg-slate-50 border border-slate-100 rounded-3xl p-6">
                         {selectedLevelForDetail ? (
                           <div className="flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200">
                             
@@ -990,22 +1032,96 @@ export default function Home() {
                         )}
                       </div>
 
+                      {/* BOTTOM SHEET DESLIZANTE PARA MOBILE (Slide-Up) */}
+                      {selectedLevelForDetail && (
+                        <div className="fixed inset-0 z-50 md:hidden flex items-end justify-center">
+                          {/* Overlay escuro de fundo com desfoque */}
+                          <div 
+                            className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-350 animate-in fade-in"
+                            onClick={() => { playClickSound(); setSelectedLevelForDetail(null); }}
+                          />
+                          
+                          {/* Painel do Bottom Sheet */}
+                          <div className="relative w-full bg-white rounded-t-[32px] p-6 border-t border-slate-100 shadow-2xl z-10 flex flex-col gap-5 animate-in slide-in-from-bottom duration-300 max-h-[85vh] overflow-y-auto">
+                            {/* Barra indicativa superior de arrastar */}
+                            <div 
+                              className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-1 cursor-pointer" 
+                              onClick={() => { playClickSound(); setSelectedLevelForDetail(null); }}
+                            />
+                            
+                            <div className="flex justify-between items-start gap-4">
+                              <div className="flex items-center gap-3">
+                                <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr ${selectedLevelForDetail.color} text-white text-xl flex items-center justify-center shadow-md`}>
+                                  {selectedLevelForDetail.icon}
+                                </div>
+                                <div>
+                                  <span className="text-[9px] text-indigo-650 font-black uppercase tracking-widest bg-indigo-50 border border-indigo-100/50 px-2.5 py-0.5 rounded-full">
+                                    Fase {LEVELS.findIndex(l => l.id === selectedLevelForDetail.id) + 1}
+                                  </span>
+                                  <h4 className="font-black text-lg text-slate-800 tracking-tight mt-1.5">
+                                    {selectedLevelForDetail.title}
+                                  </h4>
+                                </div>
+                              </div>
+                              <button 
+                                onClick={() => { playClickSound(); setSelectedLevelForDetail(null); }}
+                                className="text-slate-400 hover:text-slate-600 bg-slate-100 p-2 rounded-full transition-all shrink-0"
+                              >
+                                <CloseIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            <p className="text-slate-500 text-xs font-semibold leading-relaxed">
+                              {selectedLevelForDetail.description}
+                            </p>
+
+                            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 flex justify-between items-center shadow-sm">
+                              <div>
+                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Recompensa</p>
+                                <p className="text-xs font-black text-slate-700 mt-0.5 flex items-center gap-1">
+                                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                                  {selectedLevelForDetail.points_reward} Pontos por questão
+                                </p>
+                              </div>
+                              
+                              <div className="text-right">
+                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Progresso</p>
+                                <span className={`text-[9px] font-black px-2.5 py-0.5 rounded-full mt-0.5 inline-block uppercase tracking-wider ${
+                                  completedLevels.includes(selectedLevelForDetail.id)
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-slate-200 text-slate-500"
+                                }`}>
+                                  {completedLevels.includes(selectedLevelForDetail.id) ? "Concluído" : "Pendente"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              onClick={() => startQuiz(selectedLevelForDetail)}
+                              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 active:scale-95 text-white font-black text-sm p-4 w-full rounded-2xl transition-all shadow-lg shadow-indigo-100 flex items-center justify-center gap-2"
+                            >
+                              Começar Desafio! 🎮
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                   </div>
                 )}
 
-                {/* 1.2 TELA DE QUIZ MATEMÁTICO */}
+                {/* 1.2 TELA DE QUIZ MATEMÁTICO - ULTRA COMPACTA NO MOBILE */}
                 {studentView === "quiz" && (
-                  <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 animate-in zoom-in-95 duration-200">
+                  <div className="w-full max-w-2xl mx-auto flex flex-col gap-3 md:gap-6 animate-in zoom-in-95 duration-200 py-1 md:py-4">
                     
                     {/* Cabeçalho do Quiz */}
-                    <div className="flex items-center justify-between bg-white rounded-2xl px-6 py-4 border border-slate-100 shadow-md">
+                    <div className="flex items-center justify-between bg-white rounded-2xl px-4 py-2.5 md:px-6 md:py-4 border border-slate-100 shadow-md shrink-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-2xl">
+                        <span className="text-xl md:text-2xl">
                           {isCustomQuiz ? "🎁" : activeLevel?.icon}
                         </span>
-                        <h3 className="font-extrabold text-slate-700 text-sm md:text-base">
+                        <h3 className="font-extrabold text-slate-700 text-xs md:text-base">
                           {isCustomQuiz ? "Desafios do Papai!" : activeLevel?.title}
                         </h3>
                       </div>
@@ -1017,29 +1133,29 @@ export default function Home() {
                             setStudentView("dashboard");
                           }
                         }}
-                        className="text-slate-400 hover:text-rose-500 font-black text-xs px-3 py-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+                        className="text-slate-400 hover:text-rose-500 font-black text-[10px] md:text-xs px-2.5 py-1 rounded-lg hover:bg-rose-50 transition-colors"
                       >
                         Desistir
                       </button>
                     </div>
 
                     {loadingQuestions ? (
-                      <div className="flex flex-col items-center justify-center py-20 gap-4 bg-white rounded-3xl border border-slate-100 shadow-lg">
+                      <div className="flex flex-col items-center justify-center py-20 gap-4 bg-white rounded-3xl border border-slate-100 shadow-lg shrink-0">
                         <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin" />
-                        <p className="text-slate-500 font-semibold animate-pulse text-sm">Gerando cartinhas matemáticas...</p>
+                        <p className="text-slate-500 font-semibold animate-pulse text-xs md:text-sm">Gerando cartinhas matemáticas...</p>
                       </div>
                     ) : questions.length === 0 ? (
-                      <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-lg flex flex-col items-center justify-center text-center gap-4">
+                      <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-lg flex flex-col items-center justify-center text-center gap-4 shrink-0">
                         <AlertCircle className="w-12 h-12 text-amber-500 animate-bounce" />
                         <div>
                           <h4 className="font-black text-lg text-slate-800">Ué, não há desafios cadastrados!</h4>
-                          <p className="text-slate-500 text-sm mt-1 max-w-sm mx-auto">
+                          <p className="text-slate-500 text-xs md:text-sm mt-1 max-w-sm mx-auto">
                             Peça para o papai Leonardo cadastrar algumas perguntas especiais no painel dele! 😉
                           </p>
                         </div>
                         <button
                           onClick={() => { playClickSound(); setStudentView("dashboard"); }}
-                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm px-6 py-2.5 rounded-full transition-colors mt-2"
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs md:text-sm px-5 py-2.5 rounded-full transition-colors mt-2"
                         >
                           Voltar ao menu
                         </button>
@@ -1047,12 +1163,12 @@ export default function Home() {
                     ) : (
                       <>
                         {/* Barra de Progresso */}
-                        <div className="w-full flex flex-col gap-2">
-                          <div className="flex justify-between text-xs font-bold text-slate-500 px-1">
+                        <div className="w-full flex flex-col gap-1.5 shrink-0">
+                          <div className="flex justify-between text-[10px] md:text-xs font-bold text-slate-500 px-1">
                             <span>Questão {currentQuestionIdx + 1} de {questions.length}</span>
                             <span>Acertos: {correctCount}</span>
                           </div>
-                          <div className="w-full h-3 bg-slate-200/60 rounded-full overflow-hidden p-0.5 border border-slate-100">
+                          <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden p-0.5 border border-slate-100">
                             <div 
                               className="h-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-full transition-all duration-300"
                               style={{ width: `${((currentQuestionIdx + 1) / questions.length) * 100}%` }}
@@ -1060,24 +1176,24 @@ export default function Home() {
                           </div>
                         </div>
 
-                        {/* Cartão de Pergunta */}
-                        <div className="bg-white rounded-3xl p-8 md:p-12 border border-slate-100 shadow-xl relative overflow-hidden flex flex-col items-center text-center gap-8">
+                        {/* Cartão de Pergunta - Altura adaptável */}
+                        <div className="bg-white rounded-3xl p-5 md:p-10 border border-slate-100 shadow-xl relative overflow-hidden flex flex-col items-center text-center gap-4 md:gap-8 flex-1 md:flex-initial">
                           
                           {/* Badge de Recompensa */}
-                          <span className="absolute top-4 right-4 bg-amber-50 border border-amber-200/50 text-amber-700 font-extrabold text-[10px] px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                            <Star className="w-3 h-3 fill-amber-700" />
+                          <span className="absolute top-3.5 right-3.5 bg-amber-50 border border-amber-200/55 text-amber-700 font-extrabold text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
+                            <Star className="w-2.5 h-2.5 fill-amber-700" />
                             {questions[currentQuestionIdx].points_reward} Pts
                           </span>
 
-                          <div className="flex flex-col items-center gap-2">
-                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Enigma Matemático</p>
-                            <h2 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-normal max-w-lg mt-2">
+                          <div className="flex flex-col items-center gap-1 mt-2 shrink-0">
+                            <p className="text-[8px] md:text-[10px] text-slate-400 font-bold uppercase tracking-widest">Enigma Matemático</p>
+                            <h2 className="text-lg md:text-2xl font-black text-slate-800 tracking-tight leading-normal max-w-lg mt-1.5">
                               {questions[currentQuestionIdx].question}
                             </h2>
                           </div>
 
-                          {/* Lista de Opções */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full mt-4">
+                          {/* Lista de Opções - Compactada no mobile */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:gap-4 w-full mt-2">
                             {[
                               { label: "A", text: questions[currentQuestionIdx].option_a },
                               { label: "B", text: questions[currentQuestionIdx].option_b },
@@ -1104,10 +1220,10 @@ export default function Home() {
                                   key={i}
                                   disabled={isAnswered || isSubmittingAttempt}
                                   onClick={() => handleSelectAnswer(opt.text)}
-                                  className={`w-full text-left p-5 rounded-2xl font-extrabold text-base md:text-lg flex items-center justify-between hover:translate-y-[-2px] active:scale-95 transition-all shadow-sm ${buttonStyle}`}
+                                  className={`w-full text-left p-3.5 md:p-5 rounded-2xl font-extrabold text-sm md:text-lg flex items-center justify-between hover:translate-y-[-2px] active:scale-95 transition-all shadow-sm ${buttonStyle}`}
                                 >
-                                  <span className="flex items-center gap-3">
-                                    <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shadow-sm ${
+                                  <span className="flex items-center gap-2.5">
+                                    <span className={`w-7 h-7 md:w-8 md:h-8 rounded-xl flex items-center justify-center text-xs font-black shadow-sm shrink-0 ${
                                       isAnswered 
                                         ? isCorrectOption 
                                           ? "bg-white/20 text-white" 
@@ -1120,25 +1236,25 @@ export default function Home() {
                                     </span>
                                     {opt.text}
                                   </span>
-                                  {isAnswered && isCorrectOption && <Check className="w-5 h-5 text-white" />}
+                                  {isAnswered && isCorrectOption && <Check className="w-4 h-4 text-white shrink-0" />}
                                 </button>
                               );
                             })}
                           </div>
 
-                          {/* Feedback pós resposta */}
+                          {/* Feedback pós resposta - Muito mais compacto */}
                           {isAnswered && (
-                            <div className="w-full flex flex-col items-center gap-4 border-t border-slate-100 pt-6 animate-in fade-in slide-in-from-top-4 duration-300">
+                            <div className="w-full flex flex-col items-center gap-3 border-t border-slate-100 pt-4 mt-1 animate-in fade-in slide-in-from-top-4 duration-300 shrink-0">
                               {selectedAnswer === questions[currentQuestionIdx].correct_answer ? (
-                                <div className="text-emerald-600 font-extrabold flex items-center gap-2 text-sm bg-emerald-50 border border-emerald-100 px-4 py-2 rounded-full">
-                                  <span className="text-lg">🎉</span> Resposta correta! Muito bem, Giovanna!
+                                <div className="text-emerald-600 font-extrabold flex items-center gap-2 text-[11px] md:text-sm bg-emerald-50 border border-emerald-100 px-4 py-1.5 rounded-full">
+                                  <span>🎉</span> Resposta correta! Muito bem, Giovanna!
                                 </div>
                               ) : (
-                                <div className="text-rose-600 font-extrabold flex flex-col items-center gap-1 text-sm bg-rose-50 border border-rose-100 px-5 py-3 rounded-2xl w-full">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-lg">💡</span> Que pena! Continue tentando!
+                                <div className="text-rose-600 font-extrabold flex flex-col items-center gap-1 bg-rose-50 border border-rose-100 px-4 py-2.5 rounded-2xl w-full">
+                                  <div className="flex items-center gap-2 text-xs md:text-sm">
+                                    <span>💡</span> Que pena! Continue tentando!
                                   </div>
-                                  <p className="text-slate-500 font-bold text-xs mt-1">
+                                  <p className="text-slate-500 font-bold text-[10px] md:text-xs mt-0.5">
                                     A resposta correta era: <strong className="text-slate-800 font-black">{questions[currentQuestionIdx].correct_answer}</strong>
                                   </p>
                                 </div>
@@ -1146,10 +1262,10 @@ export default function Home() {
 
                               <button
                                 onClick={handleNextQuestion}
-                                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 active:scale-95 text-white font-black text-sm px-8 py-3.5 rounded-full transition-all shadow-md shadow-indigo-100 flex items-center justify-center gap-2 group mt-2"
+                                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 active:scale-95 text-white font-black text-xs md:text-sm px-6 md:px-8 py-2.5 md:py-3.5 rounded-full transition-all shadow-md shadow-indigo-100 flex items-center justify-center gap-2 group mt-1"
                               >
                                 {currentQuestionIdx + 1 === questions.length ? "Ver Meu Prêmio" : "Avançar Próxima"}
-                                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform shrink-0" />
                               </button>
                             </div>
                           )}
@@ -1235,7 +1351,7 @@ export default function Home() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       
                       {/* Caixa de Resgate */}
-                      <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-6 md:col-span-2 relative overflow-hidden">
+                      <div className="bg-white rounded-3xl p-4 md:p-6 border border-slate-100 shadow-xl flex flex-col gap-4 md:gap-6 md:col-span-2 relative overflow-hidden">
                         
                         <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-indigo-50 to-transparent rounded-bl-full pointer-events-none" />
 
@@ -1245,7 +1361,7 @@ export default function Home() {
                         </div>
 
                         {/* Baldes de Robux predefinidos */}
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-3 gap-2 md:gap-4">
                           {[5, 10, 20].map((amount) => {
                             const ptsCost = amount * (user?.robux_rate || 100);
                             const canAfford = (user?.points || 0) >= ptsCost;
@@ -1257,13 +1373,13 @@ export default function Home() {
                                   playClickSound();
                                   setCustomRobuxAmount(amount);
                                 }}
-                                className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-2 transition-all ${
+                                className={`p-2.5 md:p-4 rounded-xl md:rounded-2xl border-2 flex flex-col items-center gap-1.5 md:gap-2 transition-all ${
                                   customRobuxAmount === amount
                                     ? "bg-indigo-50 border-indigo-500 text-indigo-950 scale-102"
                                     : "bg-slate-50/50 border-slate-100 hover:border-indigo-200 text-slate-700"
                                 }`}
                               >
-                                <span className="text-2xl font-black">{amount} 💸</span>
+                                <span className="text-lg md:text-2xl font-black">{amount} 💸</span>
                                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                   canAfford ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-400"
                                 }`}>
@@ -1298,7 +1414,7 @@ export default function Home() {
                         <button
                           onClick={handleRedeemRobux}
                           disabled={submittingRedemption || !user}
-                          className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 active:scale-95 text-white font-black text-sm p-4 w-full rounded-2xl transition-all shadow-lg shadow-indigo-100 mt-2 flex items-center justify-center gap-2"
+                          className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 active:scale-95 text-white font-black text-xs md:text-sm p-3.5 md:p-4 w-full rounded-xl md:rounded-2xl transition-all shadow-lg shadow-indigo-100 mt-2 flex items-center justify-center gap-2"
                         >
                           {submittingRedemption ? (
                             <>
@@ -1327,7 +1443,7 @@ export default function Home() {
                       </div>
 
                       {/* Box Regrinhas */}
-                      <div className="bg-gradient-to-br from-indigo-950 to-slate-900 rounded-3xl p-6 text-white shadow-xl flex flex-col gap-6 justify-between">
+                      <div className="bg-gradient-to-br from-indigo-950 to-slate-900 rounded-3xl p-4 md:p-6 text-white shadow-xl flex flex-col gap-4 md:gap-6 justify-between">
                         <div className="flex flex-col gap-4">
                           <div className="bg-white/10 w-10 h-10 rounded-xl flex items-center justify-center">
                             <Award className="w-5 h-5 text-amber-300" />
@@ -1526,14 +1642,58 @@ export default function Home() {
                   </div>
                 </div>
 
+                {/* Abas de Navegação Responsivas no Mobile */}
+                <div className="flex lg:hidden overflow-x-auto gap-2 flex-nowrap border-b border-slate-100 pb-3 mb-2 scrollbar-none shrink-0">
+                  <button
+                    onClick={() => { playClickSound(); setParentTab("desempenho"); }}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs transition-all shrink-0 ${
+                      parentTab === "desempenho"
+                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-100 scale-95"
+                        : "bg-slate-50 text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    📊 Desempenho
+                  </button>
+                  <button
+                    onClick={() => { playClickSound(); setParentTab("robux"); }}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs transition-all shrink-0 ${
+                      parentTab === "robux"
+                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-100 scale-95"
+                        : "bg-slate-50 text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    💸 Robux
+                  </button>
+                  <button
+                    onClick={() => { playClickSound(); setParentTab("perguntas"); }}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs transition-all shrink-0 ${
+                      parentTab === "perguntas"
+                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-100 scale-95"
+                        : "bg-slate-50 text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    ✨ Perguntas
+                  </button>
+                  <button
+                    onClick={() => { playClickSound(); setParentTab("historico"); }}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs transition-all shrink-0 ${
+                      parentTab === "historico"
+                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-100 scale-95"
+                        : "bg-slate-50 text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    📝 Histórico
+                  </button>
+                </div>
+
                 {/* Dashboard grid 3 colunas */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                   
                   {/* Coluna Esquerda: Estatísticas e Robux */}
-                  <div className="lg:col-span-2 flex flex-col gap-8">
+                  <div className={`${parentTab === 'desempenho' || parentTab === 'robux' ? 'flex' : 'hidden lg:flex'} lg:col-span-2 flex-col gap-8`}>
                     
                     {/* Indicadores Principais */}
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className={`${parentTab === 'desempenho' ? 'grid' : 'hidden lg:grid'} grid-cols-3 gap-4`}>
                       {/* Saldo Pontos */}
                       <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Saldo da Giovanna</p>
@@ -1560,7 +1720,7 @@ export default function Home() {
                     </div>
 
                     {/* Gráfico de Barras por Operação (Puro CSS) */}
-                    <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-6">
+                    <div className={`${parentTab === 'desempenho' ? 'flex' : 'hidden lg:flex'} bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex-col gap-6`}>
                       <div>
                         <h3 className="font-extrabold text-slate-800 text-sm">Precisão por Tipo de Operação</h3>
                         <p className="text-slate-400 text-xs mt-0.5">Analise em quais matérias ela está se saindo melhor</p>
@@ -1596,7 +1756,7 @@ export default function Home() {
                     </div>
 
                     {/* Gerenciador de Resgates de Robux */}
-                    <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-4">
+                    <div className={`${parentTab === 'robux' ? 'flex' : 'hidden lg:flex'} bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex-col gap-4`}>
                       <div>
                         <h3 className="font-extrabold text-slate-800 text-sm">Solicitações de Robux da Giovanna</h3>
                         <p className="text-slate-400 text-xs mt-0.5">Aprove e marque como entregue na conta Roblox dela</p>
@@ -1671,10 +1831,10 @@ export default function Home() {
                   </div>
 
                   {/* Coluna Direita: Taxas e Criação de Pergunta */}
-                  <div className="flex flex-col gap-8">
+                  <div className={`${parentTab === 'robux' || parentTab === 'perguntas' ? 'flex' : 'hidden lg:flex'} flex-col gap-8`}>
                     
                     {/* Configuração da Taxa de Conversão */}
-                    <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-4">
+                    <div className={`${parentTab === 'robux' ? 'flex' : 'hidden lg:flex'} bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex-col gap-4`}>
                       <div>
                         <h3 className="font-extrabold text-slate-800 text-sm">Taxa de Conversão de Robux</h3>
                         <p className="text-slate-400 text-xs mt-0.5">Determine quantos pontos equivalem a 1 Robux</p>
@@ -1712,7 +1872,7 @@ export default function Home() {
                     </div>
 
                     {/* Criador de Questões Customizadas */}
-                    <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-4">
+                    <div className={`${parentTab === 'perguntas' ? 'flex' : 'hidden lg:flex'} bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex-col gap-4`}>
                       <div>
                         <h3 className="font-extrabold text-slate-800 text-sm">Criar Pergunta Customizada</h3>
                         <p className="text-slate-400 text-xs mt-0.5">Crie desafios personalizados para a Giovanna focar</p>
@@ -1817,7 +1977,7 @@ export default function Home() {
                     </div>
 
                     {/* Lista de Questões Customizadas Ativas */}
-                    <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-4">
+                    <div className={`${parentTab === 'perguntas' ? 'flex' : 'hidden lg:flex'} bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex-col gap-4`}>
                       <div>
                         <h3 className="font-extrabold text-slate-800 text-sm">Perguntas Especiais Cadastradas</h3>
                         <p className="text-slate-400 text-xs mt-0.5">Veja e exclua questões personalizadas ativas</p>
@@ -1862,7 +2022,7 @@ export default function Home() {
                 </div>
 
                 {/* Histórico Recente de Tentativas (Log Completo de Acertos e Erros) */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-4">
+                <div className={`${parentTab === 'historico' ? 'flex' : 'hidden lg:flex'} bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex-col gap-4`}>
                   <div>
                     <h3 className="font-extrabold text-slate-800 text-sm">Histórico Recente de Respostas da Giovanna</h3>
                     <p className="text-slate-400 text-xs mt-0.5">Monitore em tempo real as respostas corretas e erradas que ela deu</p>
