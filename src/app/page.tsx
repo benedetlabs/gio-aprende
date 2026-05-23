@@ -27,7 +27,11 @@ import {
   PlusCircle,
   CheckCircle2,
   HelpCircle,
-  Divide
+  Divide,
+  BookOpen,
+  Compass,
+  Smile,
+  ShieldCheck
 } from "lucide-react";
 import {
   playClickSound,
@@ -36,7 +40,7 @@ import {
   playVictorySound,
   playCoinSound
 } from "@/lib/audio";
-import { MathQuestion, OperationType } from "@/lib/math";
+import { MathQuestion, LEVELS, Level, getQuestionsForLevel } from "@/lib/math";
 
 interface UserProfile {
   id: string;
@@ -79,10 +83,15 @@ export default function Home() {
   // --- Estados Gerais de Roteamento ---
   const [mode, setMode] = useState<"student" | "pin" | "parent">("student");
   const [studentView, setStudentView] = useState<"dashboard" | "quiz" | "victory" | "store">("dashboard");
+  const [activeSubject, setActiveSubject] = useState<"matematica" | "portugues" | "ciencias">("matematica");
 
   // --- Estados do Usuário ---
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+
+  // --- Estados da Trilha de Níveis ---
+  const [completedLevels, setCompletedLevels] = useState<string[]>([]);
+  const [selectedLevelForDetail, setSelectedLevelForDetail] = useState<Level | null>(null);
 
   // --- Estados da Loja de Robux ---
   const [redemptions, setRedemptions] = useState<Redemption[]>([]);
@@ -92,7 +101,8 @@ export default function Home() {
   const [storeMessage, setStoreMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // --- Estados do Jogo de Matemática ---
-  const [activeOperation, setActiveOperation] = useState<OperationType | null>(null);
+  const [activeLevel, setActiveLevel] = useState<Level | null>(null);
+  const [isCustomQuiz, setIsCustomQuiz] = useState(false);
   const [questions, setQuestions] = useState<MathQuestion[]>([]);
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
@@ -132,7 +142,45 @@ export default function Home() {
   useEffect(() => {
     fetchUser();
     fetchRedemptions();
+    loadCompletedLevels();
   }, []);
+
+  const loadCompletedLevels = () => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("gio_aprende_completed_levels");
+      if (saved) {
+        try {
+          setCompletedLevels(JSON.parse(saved));
+        } catch (e) {
+          console.error("Erro ao carregar níveis concluídos:", e);
+        }
+      }
+    }
+  };
+
+  const markLevelCompleted = (levelId: string) => {
+    if (typeof window !== "undefined") {
+      const updated = [...completedLevels];
+      if (!updated.includes(levelId)) {
+        updated.push(levelId);
+        setCompletedLevels(updated);
+        localStorage.setItem("gio_aprende_completed_levels", JSON.stringify(updated));
+      }
+    }
+  };
+
+  const isLevelUnlocked = (levelId: string) => {
+    // Primeiro nível sempre desbloqueado
+    if (levelId === "level_1") return true;
+    
+    // Achar o índice do nível atual
+    const currentIdx = LEVELS.findIndex(l => l.id === levelId);
+    if (currentIdx === -1) return false;
+    
+    // Desbloqueia se o nível anterior está na lista de concluídos
+    const previousLevel = LEVELS[currentIdx - 1];
+    return completedLevels.includes(previousLevel.id);
+  };
 
   const fetchUser = async () => {
     try {
@@ -166,10 +214,9 @@ export default function Home() {
   };
 
   // --- FUNÇÕES DO JOGO DE MATEMÁTICA ---
-  const startQuiz = async (operation: OperationType) => {
+  const startQuiz = async (level: Level | "custom") => {
     playClickSound();
-    setActiveOperation(operation);
-    setLoadingQuestions(true);
+    setSelectedLevelForDetail(null);
     setStudentView("quiz");
     setQuestions([]);
     setCurrentQuestionIdx(0);
@@ -177,17 +224,37 @@ export default function Home() {
     setIsAnswered(false);
     setCorrectCount(0);
     setRoundPoints(0);
-
-    try {
-      const res = await fetch(`/api/questions?operation=${operation}`);
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setQuestions(data);
+    
+    if (level === "custom") {
+      setIsCustomQuiz(true);
+      setActiveLevel(null);
+      setLoadingQuestions(true);
+      try {
+        const res = await fetch("/api/questions?level_id=custom");
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setQuestions(data);
+        }
+      } catch (e) {
+        console.error("Erro ao carregar questões do papai:", e);
+      } finally {
+        setLoadingQuestions(false);
       }
-    } catch (e) {
-      console.error("Erro ao buscar questões:", e);
-    } finally {
-      setLoadingQuestions(false);
+    } else {
+      setIsCustomQuiz(false);
+      setActiveLevel(level);
+      setLoadingQuestions(true);
+      try {
+        const res = await fetch(`/api/questions?level_id=${level.id}`);
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setQuestions(data);
+        }
+      } catch (e) {
+        console.error("Erro ao buscar questões:", e);
+      } finally {
+        setLoadingQuestions(false);
+      }
     }
   };
 
@@ -256,7 +323,14 @@ export default function Home() {
       // Fim do Round!
       setStudentView("victory");
       playVictorySound();
-      // Confete massivo de vitória!
+      
+      // Se acertou mais de 60% (4 de 6) e é um nível regular, marca como concluído!
+      const hasPassed = correctCount >= 4;
+      if (hasPassed && activeLevel) {
+        markLevelCompleted(activeLevel.id);
+      }
+
+      // Confete de vitória
       const duration = 3 * 1000;
       const end = Date.now() + duration;
 
@@ -295,7 +369,7 @@ export default function Home() {
       playIncorrectSound();
       setStoreMessage({
         type: "error",
-        text: `Você precisa de ${requiredPoints} pontos para resgatar ${customRobuxAmount} Robux. Continue jogando! 💪`
+        text: `Você precisa de ${requiredPoints} pontos para resgatar ${customRobuxAmount} Robux. Continue estudando! 💪`
       });
       return;
     }
@@ -323,7 +397,6 @@ export default function Home() {
           text: `Eba! Sua solicitação de resgate de ${customRobuxAmount} Robux foi enviada para aprovação do papai! 💸🎉`
         });
         
-        // Efeito de moedas voando
         confetti({
           particleCount: 100,
           spread: 70,
@@ -408,7 +481,6 @@ export default function Home() {
     try {
       setLoadingParentData(true);
       
-      // 1. Buscar tentativas e estatísticas
       const attsRes = await fetch("/api/attempts");
       const attsData = await attsRes.json();
       if (attsData) {
@@ -416,14 +488,12 @@ export default function Home() {
         setStats(attsData.stats || []);
       }
 
-      // 2. Buscar perguntas customizadas
       const qRes = await fetch("/api/questions/manage");
       const qData = await qRes.json();
       if (Array.isArray(qData)) {
         setCustomQuestions(qData);
       }
 
-      // Atualizar resgates também
       fetchRedemptions();
     } catch (e) {
       console.error("Erro ao carregar dados do painel dos pais:", e);
@@ -469,7 +539,6 @@ export default function Home() {
       const data = await res.json();
       if (data.success) {
         fetchRedemptions();
-        // Se aprovado ou entregue, tocar efeito feliz
         playCoinSound();
         confetti({
           particleCount: 40,
@@ -500,7 +569,7 @@ export default function Home() {
         body: JSON.stringify({
           question: newQuestionText,
           correct_answer: newCorrectAnswer,
-          option_a: newCorrectAnswer, // Enviamos como A no DB, a API embaralha ao retornar
+          option_a: newCorrectAnswer, 
           option_b: newOptionB,
           option_c: newOptionC,
           option_d: newOptionD,
@@ -552,7 +621,7 @@ export default function Home() {
       case "subtracao": return "Subtração (-)";
       case "multiplicacao": return "Multiplicação (×)";
       case "divisao": return "Divisão (÷)";
-      case "custom": return "Especiais (✨)";
+      case "custom": return "Pegadinhas (🧠)";
       default: return op;
     }
   };
@@ -573,7 +642,7 @@ export default function Home() {
   return (
     <div className="flex-1 w-full min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-pink-200 antialiased flex flex-col relative overflow-x-hidden">
       
-      {/* Decorações do Fundo em Blur (Estilo Premium) */}
+      {/* Decorações do Fundo em Blur */}
       <div className="absolute top-[-10%] left-[-10%] w-[50%] aspect-square rounded-full bg-pink-100 filter blur-[120px] opacity-70 pointer-events-none z-0" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[50%] aspect-square rounded-full bg-sky-100 filter blur-[120px] opacity-70 pointer-events-none z-0" />
 
@@ -594,7 +663,7 @@ export default function Home() {
             <h1 className="font-black text-xl tracking-tight bg-gradient-to-r from-pink-600 to-indigo-600 bg-clip-text text-transparent">
               GIO APRENDE
             </h1>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Matemática Divertida</p>
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Trilha de Conquistas</p>
           </div>
         </div>
 
@@ -634,7 +703,7 @@ export default function Home() {
         {loadingUser ? (
           <div className="flex flex-col items-center justify-center py-20 gap-4">
             <RefreshCw className="w-10 h-10 text-indigo-500 animate-spin" />
-            <p className="text-slate-500 font-semibold animate-pulse">Carregando o parquinho...</p>
+            <p className="text-slate-500 font-semibold animate-pulse">Carregando a trilha...</p>
           </div>
         ) : (
           <>
@@ -642,13 +711,12 @@ export default function Home() {
             {mode === "student" && (
               <div className="flex-1 flex flex-col w-full">
                 
-                {/* 1.1 DASHBOARD DA GIOVANNA */}
+                {/* 1.1 DASHBOARD COM A TRILHA */}
                 {studentView === "dashboard" && (
                   <div className="flex flex-col gap-8 w-full animate-in fade-in slide-in-from-bottom-4 duration-300">
                     
                     {/* Perfil & Score */}
                     <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-xl shadow-slate-100/60 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-                      {/* Efeito sutil no card do score */}
                       <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-pink-100 to-transparent rounded-bl-full pointer-events-none" />
                       
                       <div className="flex items-center gap-4">
@@ -660,31 +728,31 @@ export default function Home() {
                             Oi, Giovanna! 🌟
                           </h2>
                           <p className="text-slate-500 text-sm font-medium">
-                            Pronta para ganhar muitos Robux hoje? Escolha um desafio!
+                            Resolva os desafios da trilha para ganhar pontos e Robux!
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-4 flex-wrap md:flex-nowrap">
                         {/* Pontos */}
-                        <div className="bg-gradient-to-tr from-amber-50 to-orange-50 border border-amber-200/60 px-6 py-4 rounded-2xl flex items-center gap-4 shadow-sm min-w-[140px] md:min-w-[170px]">
-                          <div className="bg-amber-400 text-amber-950 p-2.5 rounded-xl shadow-md">
-                            <Star className="w-6 h-6 fill-amber-950" />
+                        <div className="bg-gradient-to-tr from-amber-50 to-orange-50 border border-amber-200/60 px-5 py-3.5 rounded-2xl flex items-center gap-3.5 shadow-sm min-w-[130px] md:min-w-[160px]">
+                          <div className="bg-amber-400 text-amber-950 p-2 rounded-xl shadow-md">
+                            <Star className="w-5 h-5 fill-amber-950" />
                           </div>
                           <div>
-                            <p className="text-[10px] text-amber-800 font-bold uppercase tracking-wider">Pontos</p>
-                            <p className="text-2xl font-black text-amber-600">{user?.points || 0}</p>
+                            <p className="text-[9px] text-amber-800 font-bold uppercase tracking-wider">Pontos</p>
+                            <p className="text-xl font-black text-amber-600">{user?.points || 0}</p>
                           </div>
                         </div>
 
                         {/* Robux */}
-                        <div className="bg-gradient-to-tr from-indigo-50 to-purple-50 border border-indigo-200/60 px-6 py-4 rounded-2xl flex items-center gap-4 shadow-sm min-w-[140px] md:min-w-[170px] relative">
-                          <div className="bg-indigo-500 text-white p-2.5 rounded-xl shadow-md">
-                            <Coins className="w-6 h-6" />
+                        <div className="bg-gradient-to-tr from-indigo-50 to-purple-50 border border-indigo-200/60 px-5 py-3.5 rounded-2xl flex items-center gap-3.5 shadow-sm min-w-[130px] md:min-w-[160px]">
+                          <div className="bg-indigo-500 text-white p-2 rounded-xl shadow-md">
+                            <Coins className="w-5 h-5" />
                           </div>
                           <div>
-                            <p className="text-[10px] text-indigo-800 font-bold uppercase tracking-wider">Robux</p>
-                            <p className="text-2xl font-black text-indigo-600">{user?.robux_amount || 0}</p>
+                            <p className="text-[9px] text-indigo-800 font-bold uppercase tracking-wider">Robux</p>
+                            <p className="text-xl font-black text-indigo-600">{user?.robux_amount || 0}</p>
                           </div>
                         </div>
 
@@ -695,108 +763,235 @@ export default function Home() {
                             setStudentView("store");
                             setStoreMessage(null);
                           }}
-                          className="bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 active:scale-95 text-white font-black text-sm px-6 py-4 rounded-2xl transition-all shadow-lg shadow-rose-200 flex items-center gap-2 h-full min-h-[64px]"
+                          className="bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 active:scale-95 text-white font-black text-sm px-5 py-3.5 rounded-2xl transition-all shadow-lg shadow-rose-200 flex items-center gap-2 h-full min-h-[58px]"
                         >
                           Loja Robux 💸
                         </button>
                       </div>
                     </div>
 
-                    {/* Menu de Operações */}
+                    {/* SELETOR DE MATÉRIA */}
                     <div className="flex flex-col gap-4">
-                      <h3 className="font-extrabold text-lg tracking-tight text-slate-700 uppercase tracking-wider text-xs">
-                        🎯 Escolha o seu desafio matemático:
+                      <h3 className="font-extrabold text-slate-700 tracking-wider text-xs uppercase">
+                        📚 Escolha a Matéria:
                       </h3>
                       
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-                        
-                        {/* CARD SOMA */}
-                        <div
-                          onClick={() => startQuiz("soma")}
-                          className="group bg-white rounded-3xl p-6 border border-slate-100 hover:border-emerald-200 hover:shadow-2xl hover:shadow-emerald-100/50 hover:translate-y-[-4px] active:scale-95 transition-all cursor-pointer flex flex-col justify-between aspect-square md:aspect-auto md:min-h-[220px]"
+                      <div className="flex gap-4">
+                        <button
+                          onClick={() => { playClickSound(); setActiveSubject("matematica"); }}
+                          className={`flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm transition-all border shadow-sm ${
+                            activeSubject === "matematica"
+                              ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-600 scale-102"
+                              : "bg-white text-slate-500 border-slate-100 hover:bg-slate-50"
+                          }`}
                         >
-                          <div className="bg-emerald-50 text-emerald-600 w-12 h-12 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm group-hover:scale-110 transition-transform">
-                            <Plus className="w-6 h-6 stroke-[3]" />
-                          </div>
-                          <div className="mt-8">
-                            <h4 className="font-extrabold text-xl text-slate-800">Soma</h4>
-                            <p className="text-slate-400 text-xs mt-1 font-semibold">Adicionar números</p>
-                            <span className="inline-flex mt-4 items-center bg-emerald-50 text-emerald-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
-                              +10 Pts
-                            </span>
-                          </div>
-                        </div>
+                          <BookOpen className="w-4 h-4" />
+                          Matemática 📐
+                        </button>
 
-                        {/* CARD SUBTRAÇÃO */}
-                        <div
-                          onClick={() => startQuiz("subtracao")}
-                          className="group bg-white rounded-3xl p-6 border border-slate-100 hover:border-sky-200 hover:shadow-2xl hover:shadow-sky-100/50 hover:translate-y-[-4px] active:scale-95 transition-all cursor-pointer flex flex-col justify-between aspect-square md:aspect-auto md:min-h-[220px]"
+                        <button
+                          disabled
+                          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
                         >
-                          <div className="bg-sky-50 text-sky-600 w-12 h-12 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm group-hover:scale-110 transition-transform">
-                            <Minus className="w-6 h-6 stroke-[3]" />
-                          </div>
-                          <div className="mt-8">
-                            <h4 className="font-extrabold text-xl text-slate-800">Subtração</h4>
-                            <p className="text-slate-400 text-xs mt-1 font-semibold">Diminuir valores</p>
-                            <span className="inline-flex mt-4 items-center bg-sky-50 text-sky-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
-                              +10 Pts
-                            </span>
-                          </div>
-                        </div>
+                          Português ✍️
+                          <span className="bg-slate-200 text-slate-500 text-[8px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wide">
+                            Em Breve
+                          </span>
+                        </button>
 
-                        {/* CARD MULTIPLICAÇÃO */}
-                        <div
-                          onClick={() => startQuiz("multiplicacao")}
-                          className="group bg-white rounded-3xl p-6 border border-slate-100 hover:border-purple-200 hover:shadow-2xl hover:shadow-purple-100/50 hover:translate-y-[-4px] active:scale-95 transition-all cursor-pointer flex flex-col justify-between aspect-square md:aspect-auto md:min-h-[220px]"
+                        <button
+                          disabled
+                          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
                         >
-                          <div className="bg-purple-50 text-purple-600 w-12 h-12 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm group-hover:scale-110 transition-transform">
-                            <CloseIcon className="w-5 h-5 stroke-[3]" />
-                          </div>
-                          <div className="mt-8">
-                            <h4 className="font-extrabold text-xl text-slate-800">Multiplicação</h4>
-                            <p className="text-slate-400 text-xs mt-1 font-semibold">Tabelas e tabuadas</p>
-                            <span className="inline-flex mt-4 items-center bg-purple-50 text-purple-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
-                              +15 Pts ⭐
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* CARD DIVISÃO */}
-                        <div
-                          onClick={() => startQuiz("divisao")}
-                          className="group bg-white rounded-3xl p-6 border border-slate-100 hover:border-rose-200 hover:shadow-2xl hover:shadow-rose-100/50 hover:translate-y-[-4px] active:scale-95 transition-all cursor-pointer flex flex-col justify-between aspect-square md:aspect-auto md:min-h-[220px]"
-                        >
-                          <div className="bg-rose-50 text-rose-600 w-12 h-12 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm group-hover:scale-110 transition-transform">
-                            <Divide className="w-5 h-5 stroke-[3]" />
-                          </div>
-                          <div className="mt-8">
-                            <h4 className="font-extrabold text-xl text-slate-800">Divisão</h4>
-                            <p className="text-slate-400 text-xs mt-1 font-semibold">Repartir em partes</p>
-                            <span className="inline-flex mt-4 items-center bg-rose-50 text-rose-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
-                              +15 Pts ⭐
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* CARD DESAFIOS ESPECIAIS (DO PAPAI) */}
-                        <div
-                          onClick={() => startQuiz("custom")}
-                          className="group bg-gradient-to-tr from-amber-500 to-yellow-400 rounded-3xl p-6 text-white hover:shadow-2xl hover:shadow-amber-200 hover:translate-y-[-4px] active:scale-95 transition-all cursor-pointer flex flex-col justify-between aspect-square md:aspect-auto md:min-h-[220px] shadow-lg shadow-amber-100"
-                        >
-                          <div className="bg-white/20 text-white w-12 h-12 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm group-hover:scale-110 transition-transform">
-                            <Sparkles className="w-6 h-6 fill-white" />
-                          </div>
-                          <div className="mt-8">
-                            <h4 className="font-black text-xl">Do Papai! ✨</h4>
-                            <p className="text-white/80 text-xs mt-1 font-semibold">Desafios personalizados</p>
-                            <span className="inline-flex mt-4 items-center bg-white text-amber-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm">
-                              Extra Pts!
-                            </span>
-                          </div>
-                        </div>
-
+                          Ciências 🧪
+                          <span className="bg-slate-200 text-slate-500 text-[8px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wide">
+                            Em Breve
+                          </span>
+                        </button>
                       </div>
                     </div>
+
+                    {/* A TRILHA (ESTILO MAPA DE FASES WINDING) */}
+                    <div className="bg-white rounded-3xl p-6 md:p-10 border border-slate-100 shadow-xl flex flex-col md:flex-row gap-8 items-start justify-between relative overflow-hidden">
+                      
+                      <div className="absolute top-[-50px] right-[-50px] w-48 h-48 bg-gradient-to-bl from-indigo-50/30 to-transparent rounded-full pointer-events-none" />
+
+                      {/* Lado Esquerdo: O Mapa da Trilha (Estilo Winding Path) */}
+                      <div className="w-full md:w-3/5 flex flex-col items-center py-8 relative">
+                        
+                        {/* Linha vertical pontilhada de conexão (Caminho da Trilha) */}
+                        <div className="absolute top-12 bottom-12 w-1 bg-slate-200/80 border-l-4 border-dashed border-slate-200 z-0" />
+
+                        <div className="flex flex-col gap-12 w-full max-w-sm relative z-10">
+                          {LEVELS.map((level, index) => {
+                            const isUnlocked = isLevelUnlocked(level.id);
+                            const isCompleted = completedLevels.includes(level.id);
+                            
+                            // Determina o alinhamento da winding path (alternado)
+                            let alignment = "self-center";
+                            if (index % 3 === 0) alignment = "self-start";
+                            else if (index % 3 === 2) alignment = "self-end";
+
+                            // Estilos visuais do botão circular (Node da Trilha)
+                            let nodeStyle = "bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed scale-95 shadow-sm";
+                            let iconOverlay = null;
+
+                            if (isUnlocked) {
+                              if (isCompleted) {
+                                // Nível concluído com sucesso
+                                nodeStyle = "bg-gradient-to-tr from-emerald-400 to-teal-500 text-white border-emerald-300 shadow-lg shadow-emerald-100 hover:scale-105 active:scale-95 transition-all cursor-pointer ring-4 ring-emerald-50";
+                                iconOverlay = <Check className="w-4 h-4 fill-emerald-800 text-emerald-800" />;
+                              } else {
+                                // Nível atual ativo / desbloqueado, mas não concluído ainda
+                                nodeStyle = `bg-gradient-to-tr ${level.color} text-white border-white shadow-xl shadow-indigo-100 hover:scale-110 active:scale-95 transition-all cursor-pointer ring-4 ring-purple-100 animate-pulse`;
+                                iconOverlay = <Sparkles className="w-4 h-4 fill-white text-white animate-spin" style={{ animationDuration: '6s' }} />;
+                              }
+                            } else {
+                              // Nível bloqueado
+                              nodeStyle = "bg-slate-100 text-slate-400 border-slate-200 shadow-sm cursor-not-allowed";
+                              iconOverlay = <Lock className="w-3 h-3 text-slate-400" />;
+                            }
+
+                            return (
+                              <div
+                                key={level.id}
+                                className={`flex items-center gap-4 ${alignment} relative`}
+                              >
+                                {/* O botão circular de fase */}
+                                <div
+                                  onClick={() => {
+                                    if (isUnlocked) {
+                                      playClickSound();
+                                      setSelectedLevelForDetail(level);
+                                    } else {
+                                      playIncorrectSound();
+                                    }
+                                  }}
+                                  className={`w-16 h-16 rounded-full border-4 flex items-center justify-center text-2xl font-black relative ${nodeStyle}`}
+                                >
+                                  {level.icon}
+
+                                  {/* Badge de status overlay (Mini check, estrela ou cadeado) */}
+                                  {iconOverlay && (
+                                    <div className="absolute -bottom-1 -right-1 bg-white border border-slate-200 rounded-full p-1 shadow-sm flex items-center justify-center">
+                                      {iconOverlay}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Label flutuante simples com o número do Nível */}
+                                <div 
+                                  className={`bg-white border border-slate-100 shadow-sm py-1.5 px-3 rounded-full text-[10px] font-black tracking-wide uppercase ${
+                                    isUnlocked 
+                                      ? isCompleted 
+                                        ? "text-emerald-600 bg-emerald-50 border-emerald-100/50" 
+                                        : "text-indigo-600 bg-indigo-50 border-indigo-100/50" 
+                                      : "text-slate-400"
+                                  }`}
+                                >
+                                  Fase {index + 1}
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {/* FASE EXTRA / DESAFIO DO PAPAI (Shiny Chest Node no final da trilha) */}
+                          <div className="self-center flex flex-col items-center gap-2 mt-4">
+                            <div 
+                              onClick={() => {
+                                playClickSound();
+                                startQuiz("custom");
+                              }}
+                              className="w-18 h-18 rounded-3xl bg-gradient-to-tr from-amber-400 via-orange-400 to-yellow-300 border-4 border-white shadow-xl shadow-amber-200 hover:scale-110 active:scale-95 transition-all cursor-pointer ring-4 ring-amber-100 flex items-center justify-center text-3xl animate-bounce"
+                            >
+                              🎁
+                            </div>
+                            <div className="bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-black py-1 px-3.5 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1">
+                              <Sparkles className="w-3 h-3 fill-amber-700" />
+                              Desafios do Papai!
+                            </div>
+                          </div>
+
+                        </div>
+                      </div>
+
+                      {/* Lado Direito: Caixa de Informações / Painel de Detalhe da Fase */}
+                      <div className="w-full md:w-2/5 bg-slate-50 border border-slate-100 rounded-3xl p-6 flex flex-col gap-6 md:sticky md:top-24">
+                        {selectedLevelForDetail ? (
+                          <div className="flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200">
+                            
+                            <div className="flex items-start gap-4">
+                              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-tr ${selectedLevelForDetail.color} text-white text-2xl flex items-center justify-center shadow-md`}>
+                                {selectedLevelForDetail.icon}
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-indigo-600 font-extrabold uppercase tracking-widest bg-indigo-50 border border-indigo-100/50 px-2.5 py-0.5 rounded-full">
+                                  Desafio Ativo
+                                </span>
+                                <h4 className="font-black text-xl text-slate-800 tracking-tight mt-1">
+                                  {selectedLevelForDetail.title}
+                                </h4>
+                              </div>
+                            </div>
+
+                            <p className="text-slate-500 text-xs font-semibold leading-relaxed">
+                              {selectedLevelForDetail.description}
+                            </p>
+
+                            <div className="bg-white border border-slate-150 rounded-2xl p-4 flex justify-between items-center shadow-sm">
+                              <div>
+                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Recompensa</p>
+                                <p className="text-sm font-black text-slate-700 mt-0.5 flex items-center gap-1">
+                                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                                  {selectedLevelForDetail.points_reward} Pontos por questão
+                                </p>
+                              </div>
+                              
+                              <div className="text-right">
+                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Progresso</p>
+                                <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full mt-0.5 inline-block uppercase tracking-wider ${
+                                  completedLevels.includes(selectedLevelForDetail.id)
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-slate-200 text-slate-500"
+                                }`}>
+                                  {completedLevels.includes(selectedLevelForDetail.id) ? "Concluído" : "Pendente"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col gap-2">
+                              <button
+                                onClick={() => startQuiz(selectedLevelForDetail)}
+                                className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 active:scale-95 text-white font-black text-sm p-4 w-full rounded-2xl transition-all shadow-md shadow-indigo-100 flex items-center justify-center gap-2 group"
+                              >
+                                Começar Desafio! 🎮
+                                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                              </button>
+                              
+                              <button
+                                onClick={() => { playClickSound(); setSelectedLevelForDetail(null); }}
+                                className="text-slate-400 hover:text-slate-600 text-xs font-bold text-center py-2"
+                              >
+                                Fechar detalhe
+                              </button>
+                            </div>
+
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center text-center py-12 gap-4">
+                            <Compass className="w-12 h-12 text-slate-350 animate-pulse" />
+                            <div>
+                              <h4 className="font-extrabold text-slate-700 text-sm">Pronta para Explorar?</h4>
+                              <p className="text-slate-400 text-[11px] font-semibold mt-1 max-w-[200px]">
+                                Clique em uma fase desbloqueada no mapa da trilha para ver os detalhes e começar o desafio!
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                    </div>
+
                   </div>
                 )}
 
@@ -808,14 +1003,10 @@ export default function Home() {
                     <div className="flex items-center justify-between bg-white rounded-2xl px-6 py-4 border border-slate-100 shadow-md">
                       <div className="flex items-center gap-2">
                         <span className="text-2xl">
-                          {activeOperation === "soma" && "➕"}
-                          {activeOperation === "subtracao" && "➖"}
-                          {activeOperation === "multiplicacao" && "✖️"}
-                          {activeOperation === "divisao" && "➗"}
-                          {activeOperation === "custom" && "✨"}
+                          {isCustomQuiz ? "🎁" : activeLevel?.icon}
                         </span>
                         <h3 className="font-extrabold text-slate-700 text-sm md:text-base">
-                          Desafio de {activeOperation ? formatOperationName(activeOperation) : ""}
+                          {isCustomQuiz ? "Desafios do Papai!" : activeLevel?.title}
                         </h3>
                       </div>
                       
@@ -841,7 +1032,7 @@ export default function Home() {
                       <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-lg flex flex-col items-center justify-center text-center gap-4">
                         <AlertCircle className="w-12 h-12 text-amber-500 animate-bounce" />
                         <div>
-                          <h4 className="font-black text-lg text-slate-800">Ué, não há desafios especiais ativados!</h4>
+                          <h4 className="font-black text-lg text-slate-800">Ué, não há desafios cadastrados!</h4>
                           <p className="text-slate-500 text-sm mt-1 max-w-sm mx-auto">
                             Peça para o papai Leonardo cadastrar algumas perguntas especiais no painel dele! 😉
                           </p>
@@ -879,8 +1070,8 @@ export default function Home() {
                           </span>
 
                           <div className="flex flex-col items-center gap-2">
-                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Qual a resposta correta?</p>
-                            <h2 className="text-3xl md:text-4xl font-black text-slate-800 tracking-tight leading-normal max-w-lg mt-2">
+                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Enigma Matemático</p>
+                            <h2 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-normal max-w-lg mt-2">
                               {questions[currentQuestionIdx].question}
                             </h2>
                           </div>
@@ -900,13 +1091,10 @@ export default function Home() {
                               
                               if (isAnswered) {
                                 if (isCorrectOption) {
-                                  // Destaca a correta em verde
                                   buttonStyle = "bg-emerald-500 border-2 border-emerald-500 text-white shadow-lg shadow-emerald-100 scale-95 transition-all";
                                 } else if (isThisSelected) {
-                                  // Resposta errada escolhida em vermelho
                                   buttonStyle = "bg-rose-500 border-2 border-rose-500 text-white shadow-lg shadow-rose-100 scale-95 transition-all";
                                 } else {
-                                  // Opções não escolhidas e incorretas ficam transparentes/apagadas
                                   buttonStyle = "bg-slate-50/30 border-2 border-slate-50 text-slate-400 cursor-not-allowed opacity-50";
                                 }
                               }
@@ -938,7 +1126,7 @@ export default function Home() {
                             })}
                           </div>
 
-                          {/* Tela de Feedback pós resposta */}
+                          {/* Feedback pós resposta */}
                           {isAnswered && (
                             <div className="w-full flex flex-col items-center gap-4 border-t border-slate-100 pt-6 animate-in fade-in slide-in-from-top-4 duration-300">
                               {selectedAnswer === questions[currentQuestionIdx].correct_answer ? (
@@ -958,7 +1146,7 @@ export default function Home() {
 
                               <button
                                 onClick={handleNextQuestion}
-                                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 active:scale-95 text-white font-black text-sm px-8 py-3.5 rounded-full transition-all shadow-md shadow-indigo-100 flex items-center gap-2 group mt-2"
+                                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 active:scale-95 text-white font-black text-sm px-8 py-3.5 rounded-full transition-all shadow-md shadow-indigo-100 flex items-center justify-center gap-2 group mt-2"
                               >
                                 {currentQuestionIdx + 1 === questions.length ? "Ver Meu Prêmio" : "Avançar Próxima"}
                                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -975,7 +1163,6 @@ export default function Home() {
                 {studentView === "victory" && (
                   <div className="w-full max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-100 shadow-2xl text-center flex flex-col items-center gap-6 animate-in zoom-in-95 duration-200 relative overflow-hidden">
                     
-                    {/* Fitas e Estrelinhas Decorativas no Fundo */}
                     <div className="absolute top-0 w-full h-1.5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500" />
 
                     <div className="bg-gradient-to-tr from-amber-400 to-yellow-300 text-white p-5 rounded-3xl shadow-lg shadow-amber-200 mt-4 relative">
@@ -999,9 +1186,17 @@ export default function Home() {
                       </div>
                     </div>
 
-                    <p className="text-slate-500 text-xs font-medium px-4 leading-relaxed">
-                      Seus pontos foram adicionados ao seu baú do tesouro. Você está cada vez mais perto de resgatar mais Robux!
-                    </p>
+                    {/* Mostrar mensagem se desbloqueou um novo nível! */}
+                    {correctCount >= 4 && activeLevel ? (
+                      <div className="bg-emerald-50 border border-emerald-100 text-emerald-800 font-extrabold text-xs py-3 px-5 rounded-2xl w-full flex items-center justify-center gap-2">
+                        <Smile className="w-5 h-5 fill-emerald-100" />
+                        Nova fase desbloqueada no mapa! 🔓🚀
+                      </div>
+                    ) : (
+                      <p className="text-slate-500 text-xs font-medium px-4 leading-relaxed">
+                        Seus pontos foram adicionados ao seu baú do tesouro. Você está cada vez mais perto de resgatar mais Robux!
+                      </p>
+                    )}
 
                     <button
                       onClick={() => {
@@ -1010,7 +1205,7 @@ export default function Home() {
                       }}
                       className="bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 active:scale-95 text-white font-black text-sm px-8 py-3.5 w-full rounded-2xl transition-all shadow-lg shadow-rose-200 mt-2"
                     >
-                      Jogar Novamente! 🎮
+                      Voltar ao Mapa da Trilha 🗺️
                     </button>
                   </div>
                 )}
@@ -1140,8 +1335,8 @@ export default function Home() {
                           <div>
                             <h4 className="font-extrabold text-base">Como funciona?</h4>
                             <p className="text-white/70 text-xs mt-1 leading-relaxed">
-                              A cada questão resolvida corretamente, você ganha pontos. 
-                              O papai Leonardo configurou uma taxa de câmbio especial!
+                              A cada nível resolvido com sucesso, você ganha muitos pontos! 
+                              O papai Leonardo configurou uma taxa de câmbio especial para você trocar.
                             </p>
                           </div>
                         </div>
@@ -1171,7 +1366,7 @@ export default function Home() {
                         <div className="text-center py-6 text-slate-400 text-xs font-semibold animate-pulse">Carregando pedidos passados...</div>
                       ) : redemptions.length === 0 ? (
                         <div className="text-center py-8 text-slate-400 text-xs font-semibold border-2 border-dashed border-slate-100 rounded-2xl">
-                          Você ainda não fez nenhum resgate! Resolva problemas de matemática e troque aqui! 😉
+                          Você ainda não fez nenhum resgate! Resolva os níveis e troque aqui! 😉
                         </div>
                       ) : (
                         <div className="flex flex-col gap-3 max-h-72 overflow-y-auto pr-1">
@@ -1304,12 +1499,10 @@ export default function Home() {
                 
                 {/* Cabeçalho do Painel */}
                 <div className="bg-slate-900 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-                  
-                  {/* Padrão decorativo no fundo */}
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-800/20 via-transparent to-transparent pointer-events-none" />
 
                   <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg border border-white/10">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-505 to-purple-505 flex items-center justify-center shadow-lg border border-white/10">
                       👔
                     </div>
                     <div>
@@ -1369,7 +1562,7 @@ export default function Home() {
                     {/* Gráfico de Barras por Operação (Puro CSS) */}
                     <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xl flex flex-col gap-6">
                       <div>
-                        <h3 className="font-extrabold text-slate-800 text-sm">Precisão por Tipo de Desafio</h3>
+                        <h3 className="font-extrabold text-slate-800 text-sm">Precisão por Tipo de Operação</h3>
                         <p className="text-slate-400 text-xs mt-0.5">Analise em quais matérias ela está se saindo melhor</p>
                       </div>
 
@@ -1530,7 +1723,7 @@ export default function Home() {
                           <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Texto da Pergunta</label>
                           <textarea
                             rows={2}
-                            placeholder="Ex: Giovanna tem 5 caixas com 3 maçãs. Quantas maçãs ela tem?"
+                            placeholder="Ex: Mário tinha 5 balas, deu duas para João e chupou uma. Quantas sobraram?"
                             value={newQuestionText}
                             onChange={(e) => setNewQuestionText(e.target.value)}
                             className="bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-indigo-400 resize-none"
@@ -1543,7 +1736,7 @@ export default function Home() {
                             <label className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Opção Correta</label>
                             <input
                               type="text"
-                              placeholder="15"
+                              placeholder="2"
                               value={newCorrectAnswer}
                               onChange={(e) => setNewCorrectAnswer(e.target.value)}
                               className="bg-emerald-50/50 border border-emerald-100 focus:border-emerald-400 px-3 py-2 rounded-xl text-xs text-emerald-800 focus:outline-none"
@@ -1555,7 +1748,7 @@ export default function Home() {
                             <label className="text-[10px] font-bold text-rose-500 uppercase tracking-wider">Distrator B</label>
                             <input
                               type="text"
-                              placeholder="8"
+                              placeholder="3"
                               value={newOptionB}
                               onChange={(e) => setNewOptionB(e.target.value)}
                               className="bg-rose-50/50 border border-rose-100 focus:border-rose-300 px-3 py-2 rounded-xl text-xs text-rose-800 focus:outline-none"
@@ -1567,7 +1760,7 @@ export default function Home() {
                             <label className="text-[10px] font-bold text-rose-500 uppercase tracking-wider">Distrator C</label>
                             <input
                               type="text"
-                              placeholder="20"
+                              placeholder="1"
                               value={newOptionC}
                               onChange={(e) => setNewOptionC(e.target.value)}
                               className="bg-rose-50/50 border border-rose-100 focus:border-rose-300 px-3 py-2 rounded-xl text-xs text-rose-800 focus:outline-none"
@@ -1579,7 +1772,7 @@ export default function Home() {
                             <label className="text-[10px] font-bold text-rose-500 uppercase tracking-wider">Distrator D</label>
                             <input
                               type="text"
-                              placeholder="12"
+                              placeholder="4"
                               value={newOptionD}
                               onChange={(e) => setNewOptionD(e.target.value)}
                               className="bg-rose-50/50 border border-rose-100 focus:border-rose-300 px-3 py-2 rounded-xl text-xs text-rose-800 focus:outline-none"

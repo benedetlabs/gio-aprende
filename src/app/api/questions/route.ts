@@ -1,77 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, initializeDatabase } from '@/lib/db';
-import { generateMathQuestion, OperationType, MathQuestion } from '@/lib/math';
+import { getQuestionsForLevel, MathQuestion } from '@/lib/math';
 
 export async function GET(request: NextRequest) {
   try {
     await initializeDatabase();
     
     const { searchParams } = new URL(request.url);
-    const opParam = searchParams.get('operation') || 'todas';
+    const levelId = searchParams.get('level_id') || 'level_1';
     
-    // Lista de operações a gerar
-    const allowedOps: Exclude<OperationType, 'custom'>[] = ['soma', 'subtracao', 'multiplicacao', 'divisao'];
-    let opsToGenerate: Exclude<OperationType, 'custom'>[] = [];
-    
-    if (opParam === 'todas') {
-      opsToGenerate = allowedOps;
-    } else if (allowedOps.includes(opParam as any)) {
-      opsToGenerate = [opParam as Exclude<OperationType, 'custom'>];
-    } else {
-      opsToGenerate = allowedOps;
-    }
-    
-    const questions: MathQuestion[] = [];
-    
-    // 1. Buscar questões customizadas cadastradas pelo papai no banco de dados
-    let customQuestionsRes;
-    if (opParam === 'todas' || opParam === 'custom') {
-      customQuestionsRes = await db.execute(`
+    if (levelId === 'custom') {
+      // Buscar todas as questões customizadas cadastradas pelo papai no banco de dados
+      const customQuestionsRes = await db.execute(`
         SELECT * FROM custom_questions 
         ORDER BY created_at DESC 
-        LIMIT 3
       `);
-    } else {
-      customQuestionsRes = await db.execute({
-        sql: `SELECT * FROM custom_questions WHERE operation = ? ORDER BY created_at DESC LIMIT 2`,
-        args: [opParam]
-      });
-    }
-    
-    // Se houverem questões customizadas, adiciona-as no início da lista
-    if (customQuestionsRes && customQuestionsRes.rows.length > 0) {
-      customQuestionsRes.rows.forEach((row) => {
-        questions.push({
-          id: row.id as string,
-          question: row.question as string,
-          correct_answer: row.correct_answer as string,
-          option_a: row.option_a as string,
-          option_b: row.option_b as string,
-          option_c: row.option_c as string,
-          option_d: row.option_d as string,
-          operation: 'custom',
-          points_reward: Number(row.points_reward)
-        });
-      });
-    }
-    
-    // 2. Gerar questões matemáticas dinâmicas aleatórias para preencher a lista (até termos 5 questões)
-    const targetCount = 6;
-    while (questions.length < targetCount) {
-      // Sorteia uma das operações selecionadas
-      const op = opsToGenerate[Math.floor(Math.random() * opsToGenerate.length)];
-      const q = generateMathQuestion(op);
       
-      // Evita ID duplicado (improvável)
-      if (!questions.some(item => item.id === q.id)) {
-        questions.push(q);
-      }
+      const questions: MathQuestion[] = customQuestionsRes.rows.map((row) => ({
+        id: row.id as string,
+        question: row.question as string,
+        correct_answer: row.correct_answer as string,
+        option_a: row.option_a as string,
+        option_b: row.option_b as string,
+        option_c: row.option_c as string,
+        option_d: row.option_d as string,
+        operation: 'custom',
+        points_reward: Number(row.points_reward),
+        level_id: 'custom'
+      }));
+      
+      // Embaralha as opções de cada questão customizada para que a correta não fique sempre no mesmo lugar
+      const shuffledQuestions = questions.map(q => {
+        const opts = [q.option_a, q.option_b, q.option_c, q.option_d];
+        
+        // Fisher-Yates local
+        for (let i = opts.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [opts[i], opts[j]] = [opts[j], opts[i]];
+        }
+        
+        return {
+          ...q,
+          option_a: opts[0],
+          option_b: opts[1],
+          option_c: opts[2],
+          option_d: opts[3]
+        };
+      });
+
+      // Retorna no máximo 6 questões customizadas
+      return NextResponse.json(shuffledQuestions.slice(0, 6));
     }
     
-    // Embaralha as questões para que as customizadas não apareçam sempre no mesmo lugar
-    const shuffledQuestions = questions.sort(() => Math.random() - 0.5);
-    
-    return NextResponse.json(shuffledQuestions);
+    // Retorna as questões do nível específico cadastradas na trilha de matemática
+    const questions = getQuestionsForLevel(levelId);
+    return NextResponse.json(questions);
   } catch (error) {
     console.error('[API Questions Error]', error);
     return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 });
